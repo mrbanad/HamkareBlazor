@@ -143,8 +143,9 @@ namespace HamkareBlazor
         /// </remarks>
         [Parameter, ParameterState]
         [Category(CategoryTypes.FormComponent.PickerBehavior)]
-        public bool ShowAlpha { get; set; } = true;
-
+        public bool ShowAlpha { get; set; } 
+        // Hamkare Customize
+        
         /// <summary>
         /// Displays the color field.
         /// </summary>
