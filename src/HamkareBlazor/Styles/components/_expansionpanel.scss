@@ -78,6 +78,7 @@
     padding: 16px 0;
     position: relative;
     transition: min-height .3s cubic-bezier(.25,.8,.5,1);
+    -webkit-user-select: none;
     user-select: none;
 
     &.hamkare-expand-panel-header-gutters {

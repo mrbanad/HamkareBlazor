@@ -101,6 +101,7 @@
 
   &.hamkare-clickable {
     cursor: pointer;
+    -webkit-user-select: none;
     user-select: none;
   }
 

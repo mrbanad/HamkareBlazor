@@ -229,6 +229,8 @@
     color: currentColor;
     width: 100%;
     border: 0;
+    // Safari before 16.4 does not support the lh unit. Match the input line-height.
+    height: 1.1876em;
     height: 1lh;
     margin: 0;
     display: block;
@@ -256,6 +258,7 @@
     }
 
     &.hamkare-input-root-type-search {
+      -webkit-appearance: textfield;
       appearance: textfield;
     }
 
@@ -374,6 +377,7 @@
     }
 
     &.hamkare-input-root-type-search {
+      -webkit-appearance: textfield;
       appearance: textfield;
     }
 
@@ -398,6 +402,9 @@
       &.hamkare-input-root-margin-dense {
         padding-top: 23px;
         padding-bottom: 6px;
+        -webkit-mask-image: linear-gradient(to bottom,
+          transparent 23px,
+          black 23px);
         mask-image: linear-gradient(to bottom,
           transparent 23px,
           black 23px);
@@ -411,6 +418,9 @@
       &.hamkare-input-root-hidden-label {
         padding-top: 18px;
         padding-bottom: 19px;
+        -webkit-mask-image: linear-gradient(to bottom,
+          transparent 18px,
+          black 18px);
         mask-image: linear-gradient(to bottom,
           transparent 18px,
           black 18px);
@@ -418,6 +428,9 @@
         &.hamkare-input-root-margin-dense {
           padding-top: 10px;
           padding-bottom: 11px;
+          -webkit-mask-image: linear-gradient(to bottom,
+            transparent 10px,
+            black 10px);
           mask-image: linear-gradient(to bottom,
             transparent 10px,
             black 10px);
@@ -468,6 +481,9 @@
       margin-top: 0px;
       padding-top: 10.5px;
       padding-bottom: 10.5px;
+      -webkit-mask-image: linear-gradient(to bottom,
+        transparent 10.5px,
+        black 10.5px);
       mask-image: linear-gradient(to bottom,
         transparent 10.5px,
         black 10.5px);
@@ -551,5 +567,6 @@
 }
 
 .hamkare-input-input-control {
+  -webkit-user-select: none;
   user-select: none;
 }

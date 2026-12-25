@@ -17,6 +17,7 @@
 
   & > div.hamkare-menu-activator {
     display: contents;
+    -webkit-user-select: none;
     user-select: none;
   }
 }

@@ -9,6 +9,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+// Preserve intended typography on iOS without disabling pinch zoom.
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 strong, b {
   font-weight: 700;
 }
