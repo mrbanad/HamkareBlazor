@@ -3,7 +3,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
-import * as bridge from "../../src/HamkareBlazor/wwwroot/highchartsInterop.mjs";
+import "../../src/HamkareBlazor/TScripts/HamkareHighcharts.js";
+const bridge = globalThis.hamkareHighcharts;
 
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const wait = () => new Promise(resolve => setTimeout(resolve, 25));

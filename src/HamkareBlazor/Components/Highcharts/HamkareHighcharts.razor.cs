@@ -18,7 +18,7 @@ namespace HamkareBlazor;
 /// </remarks>
 public partial class HamkareHighcharts : IAsyncDisposable
 {
-    private const string ModulePath = "./_content/HamkareBlazor/highchartsInterop.mjs";
+    private const string InteropPrefix = "hamkareHighcharts.";
     private static readonly JsonElement EmptyOptions = HighchartsJson.Object("{}");
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
@@ -26,7 +26,7 @@ public partial class HamkareHighcharts : IAsyncDisposable
     private readonly SemaphoreSlim _interopGate = new(1, 1);
     private readonly object _requestGate = new();
     private ElementReference _host;
-    private IJSObjectReference? _module;
+    private bool _interopAttempted;
     private DotNetObjectReference<HamkareHighcharts>? _callback;
     private Snapshot? _attempted;
     private PendingDrilldown? _pending;
@@ -120,9 +120,9 @@ public partial class HamkareHighcharts : IAsyncDisposable
                     return;
                 _attempted = null;
                 CancelPendingDrilldown();
-                if (IsReady && _module is not null)
+                if (IsReady && _interopAttempted)
                 {
-                    try { await _module.InvokeVoidAsync("destroy", _host); }
+                    try { await JsRuntime.InvokeVoidAsync(InteropPrefix + "destroy", _host); }
                     catch (JSDisconnectedException) { }
                     catch (JSException cleanupError) { Logger.LogWarning(cleanupError, "Highcharts invalid-options cleanup failed."); }
                     catch (OperationCanceledException) { }
@@ -147,13 +147,13 @@ public partial class HamkareHighcharts : IAsyncDisposable
             _attempted = snapshot;
             CancelPendingDrilldown();
             IsReady = false;
-            _module ??= await JsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
             if (IsDisposed)
                 return;
             _callback ??= DotNetObjectReference.Create(this);
 
             using var document = JsonDocument.Parse(snapshot.OptionsJson);
-            created = await _module.InvokeAsync<bool>("create", _host, document.RootElement, snapshot.Constructor,
+            _interopAttempted = true;
+            created = await JsRuntime.InvokeAsync<bool>(InteropPrefix + "create", _host, document.RootElement, snapshot.Constructor,
                 snapshot.AdapterModule, snapshot.ObserveResize, _callback, snapshot.EmitEvents, snapshot.ReportErrors, snapshot.HasLoader);
             if (IsDisposed)
                 return;
@@ -297,9 +297,9 @@ public partial class HamkareHighcharts : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (!IsReady || _module is null)
+            if (!IsReady)
                 throw new InvalidOperationException("Wait for HamkareHighcharts.OnReady before calling chart methods.");
-            await _module.InvokeVoidAsync(operation, [_host, .. arguments]);
+            await JsRuntime.InvokeVoidAsync(InteropPrefix + operation, [_host, .. arguments]);
         }
         finally { _interopGate.Release(); }
     }
@@ -310,9 +310,9 @@ public partial class HamkareHighcharts : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (!IsReady || _module is null)
+            if (!IsReady)
                 throw new InvalidOperationException("Wait for HamkareHighcharts.OnReady before calling chart methods.");
-            return await _module.InvokeAsync<T>(operation, [_host, .. arguments]);
+            return await JsRuntime.InvokeAsync<T>(InteropPrefix + operation, [_host, .. arguments]);
         }
         finally { _interopGate.Release(); }
     }
@@ -429,19 +429,14 @@ public partial class HamkareHighcharts : IAsyncDisposable
         try
         {
             IsReady = false;
-            if (_module is not null)
+            if (_interopAttempted)
             {
-                try { await _module.InvokeVoidAsync("destroy", _host); }
+                try { await JsRuntime.InvokeVoidAsync(InteropPrefix + "destroy", _host); }
                 catch (JSDisconnectedException) { }
                 catch (JSException ex) { Logger.LogWarning(ex, "Highcharts disposal failed."); }
                 catch (OperationCanceledException) { }
                 catch (ObjectDisposedException) { }
-                try { await _module.DisposeAsync(); }
-                catch (JSDisconnectedException) { }
-                catch (JSException ex) { Logger.LogWarning(ex, "Highcharts module disposal failed."); }
-                catch (OperationCanceledException) { }
-                catch (ObjectDisposedException) { }
-                _module = null;
+                _interopAttempted = false;
             }
         }
         finally

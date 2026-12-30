@@ -306,7 +306,7 @@ function adapterContext(state) {
     });
 }
 
-export async function create(host, options, factory, adapterPath, resize, dotnet, emitEvents, reportErrors, hasLoader) {
+async function create(host, options, factory, adapterPath, resize, dotnet, emitEvents, reportErrors, hasLoader) {
     destroy(host);
     const H = engine(factory);
     const state = {
@@ -358,7 +358,7 @@ export async function create(host, options, factory, adapterPath, resize, dotnet
     }
 }
 
-export function destroy(host) {
+function destroy(host) {
     const state = instances.get(host);
     if (!state) return;
     instances.delete(host);
@@ -374,70 +374,70 @@ export function destroy(host) {
     state.dotnet = null;
 }
 
-export function update(host, options, redraw, oneToOne, animation) {
+function update(host, options, redraw, oneToOne, animation) {
     const state = chartState(host);
     requireObject(options, "Chart options");
     invalidate(state);
     state.chart.update(options, redraw, oneToOne, animation);
 }
 
-export function setSeriesData(host, id, data, redraw, animation, updatePoints) {
+function setSeriesData(host, id, data, redraw, animation, updatePoints) {
     const state = chartState(host);
     requireArray(data, "Series data");
     invalidate(state);
     seriesById(state, id).setData(data, redraw, animation, updatePoints);
 }
 
-export function addSeries(host, options, redraw, animation) {
+function addSeries(host, options, redraw, animation) {
     const state = chartState(host);
     requireObject(options, "Series options");
     invalidate(state);
     state.chart.addSeries(options, redraw, animation);
 }
 
-export function updateSeries(host, id, options, redraw) {
+function updateSeries(host, id, options, redraw) {
     const state = chartState(host);
     requireObject(options, "Series options");
     invalidate(state);
     seriesById(state, id).update(options, redraw);
 }
 
-export function removeSeries(host, id, redraw, animation) {
+function removeSeries(host, id, redraw, animation) {
     const state = chartState(host);
     invalidate(state);
     seriesById(state, id).remove(redraw, animation);
 }
 
-export function setSeriesVisible(host, id, visible, redraw) {
+function setSeriesVisible(host, id, visible, redraw) {
     const state = chartState(host);
     invalidate(state);
     seriesById(state, id).setVisible(visible, redraw);
 }
 
-export function addPoint(host, seriesId, point, redraw, shift, animation) {
+function addPoint(host, seriesId, point, redraw, shift, animation) {
     const state = chartState(host);
     invalidate(state);
     seriesById(state, seriesId).addPoint(point, redraw, shift, animation);
 }
 
-export function updatePoint(host, pointId, point, redraw, animation) {
+function updatePoint(host, pointId, point, redraw, animation) {
     const state = chartState(host);
     invalidate(state);
     pointById(state, pointId).update(point, redraw, animation);
 }
 
-export function removePoint(host, pointId, redraw, animation) {
+function removePoint(host, pointId, redraw, animation) {
     const state = chartState(host);
     invalidate(state);
     pointById(state, pointId).remove(redraw, animation);
 }
 
-export function selectPoint(host, pointId, selected, accumulate) {
+function selectPoint(host, pointId, selected, accumulate) {
     const state = chartState(host);
     pointById(state, pointId).select(selected, accumulate);
 }
 
-export function drillToPoint(host, pointId) {
+function drillToPoint(host, pointId) {
     const state = chartState(host);
     invalidate(state);
     const point = pointById(state, pointId);
@@ -446,26 +446,26 @@ export function drillToPoint(host, pointId) {
     requireMethod(point, "doDrilldown", "Load the Highcharts drilldown module.")();
 }
 
-export function drillUp(host) {
+function drillUp(host) {
     const state = chartState(host);
     invalidate(state);
     requireMethod(state.chart, "drillUp", "Load the Highcharts drilldown module.")();
 }
 
-export function redraw(host, animation) {
+function redraw(host, animation) {
     chartState(host).chart.redraw(animation);
 }
 
-export function reflow(host) {
+function reflow(host) {
     chartState(host).chart.reflow();
 }
 
-export function getOptions(host) {
+function getOptions(host) {
     const state = chartState(host);
     return jsonCopy(requireMethod(state.chart, "getOptions", "This Highcharts version does not expose chart.getOptions.")());
 }
 
-export async function invokeAdapter(host, name, args) {
+async function invokeAdapter(host, name, args) {
     const state = chartState(host);
     const commands = state.adapter?.commands;
     if (typeof name !== "string" || ["__proto__", "prototype", "constructor"].includes(name) ||
@@ -475,3 +475,8 @@ export async function invokeAdapter(host, name, args) {
     const result = await commands[name](adapterContext(state), args);
     return live(state) ? jsonCopy(result) : null;
 }
+
+// Keep an active bridge intact if the standard bundle is loaded more than once.
+globalThis.hamkareHighcharts ??= Object.freeze({
+    create, destroy, update, setSeriesData, addSeries, updateSeries, removeSeries, setSeriesVisible, addPoint, updatePoint, removePoint, selectPoint, drillToPoint, drillUp, redraw, reflow, getOptions, invokeAdapter
+});

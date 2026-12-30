@@ -425,3 +425,7 @@ Icon
 Network Trash Folder
 Temporary Items
 .apdisk
+
+# Publisher-only, separately licensed local Highcharts input and build guard.
+/src/HamkareBlazor/Vendor/Highcharts/
+/src/HamkareBlazor/.licensed-highcharts-output

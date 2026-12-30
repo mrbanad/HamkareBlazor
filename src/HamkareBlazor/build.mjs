@@ -16,12 +16,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as sass from "sass";
 import { ESLint } from "eslint";
+import { buildStandardJS } from "./build-js.mjs";
 
 const scriptFilename = fileURLToPath(import.meta.url);
 const scriptDirectory = path.dirname(scriptFilename);
 const jsDirectory = path.join(scriptDirectory, "TScripts");
 const jsEntrypoint = path.join(scriptDirectory, "TScripts/entrypoint.js");
-const jsOutputFile = path.join(scriptDirectory, "wwwroot/HamkareBlazor.min.js");
 const scssInput = path.join(scriptDirectory, "Styles/HamkareBlazor.scss");
 const scssInputDir = path.dirname(scssInput);
 const scssOutput = path.join(scriptDirectory, "wwwroot/HamkareBlazor.min.css");
@@ -58,16 +58,10 @@ async function buildJS() {
         process.exit(1);
     }
 
-    await Bun.build({
-        entrypoints: [jsEntrypoint],
-        outdir: path.dirname(jsOutputFile),
-        minify: true,
-        format: "iife", // Keep bundle scope isolated so repeated/parallel script loads cannot clash on minified symbol names (#12728).
-        target: "browser",
-        naming: {
-            entry: path.basename(jsOutputFile),
-        },
-        sourcemap: "linked",
+    await buildStandardJS({
+        licensed: process.argv.includes("--licensed-highcharts"),
+        products: process.argv.find(x => x.startsWith("--highcharts-products="))?.split("=", 2)[1] ?? "",
+        modules: process.argv.find(x => x.startsWith("--highcharts-modules="))?.split("=", 2)[1] ?? ""
     });
 
     timer.stop();

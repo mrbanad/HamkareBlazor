@@ -1,12 +1,12 @@
 # HamkareHighcharts
 
 A standalone Blazor wrapper around an **application-supplied Highcharts JavaScript engine**.
-It is independent from `HamkareChart<T>`, the existing SVG charts, their options, the existing JS bundle, themes, and framework services. None of the existing charts need Highcharts. Only a rendered `HamkareHighcharts` imports the new _content/HamkareBlazor/highchartsInterop.mjs bridge.
+It is independent from `HamkareChart<T>`, the existing SVG charts, their options, themes, and framework services. The MIT bridge lives in `TScripts/HamkareHighcharts.js` and is bundled through the standard `TScripts/entrypoint.js` into `_content/HamkareBlazor/HamkareBlazor.min.js` (global `hamkareHighcharts`). No standalone interop file is needed. The bridge initializes no engine or chart until a component renders. None of the existing charts need Highcharts.
 
 ## Installation and license boundary
 
 **The MIT license of HamkareBlazor covers this wrapper, not the Highcharts engine.**
-This package contains no Highcharts script, module, CDN reference, license, key, npm dependency, or loader for proprietary assets. The consuming application is responsible for installing a supported **version-pinned** engine and modules, qualifying for personal/educational non-commercial use or obtaining the appropriate commercial distribution/use license. Internal business development, prototyping and production are not automatically non-commercial. The examples below are synthetic learning examples; they do not authorize commercial use.
+The default package contains no Highcharts script, module, CDN reference, license key, npm dependency, or runtime loader for proprietary assets. A separately licensed publisher may explicitly build a private/authorized one-bundle package as described below. The consuming application is responsible for installing a supported **version-pinned** engine and modules, qualifying for personal/educational non-commercial use or obtaining the appropriate commercial distribution/use license. Internal business development, prototyping and production are not automatically non-commercial. The examples below are synthetic learning examples; they do not authorize commercial use.
 
 Official documentation:
 
@@ -17,17 +17,26 @@ Official documentation:
 - [Highcharts class API](https://api.highcharts.com/class-reference/)
 - [Drilldown guide](https://www.highcharts.com/docs/chart-concepts/drilldown)
 
-Load the independently acquired engine **before the first interactive chart render**. One approach for an app which is entitled to supply the following local files:
+### Optional licensed publisher build (one standard output)
 
-```html
-<script src="vendor/highcharts/highcharts.js"></script>
-<script src="vendor/highcharts/modules/drilldown.js"></script>
-<script src="vendor/highcharts/modules/accessibility.js"></script>
-<!-- optional: exporting, export-data, annotations, highcharts-more, specific series modules etc. -->
-<!-- your usual Blazor/HamkareBlazor app startup follows -->
+The default public package contains only the MIT bridge, not the Highcharts engine. If a publisher holds the appropriate license for the intended use and distribution, put the matching official browser distributions locally in the gitignored `src/HamkareBlazor/Vendor/Highcharts/` directory:
+
+- `highcharts.js`
+- `modules/drilldown.js`, `modules/exporting.js`, `modules/export-data.js`, `modules/accessibility.js`
+- Optional matching `modules/stock.js`, `modules/map.js`, `modules/gantt.js` (selected explicitly).
+- Optional rich modules `highcharts-more.js`, `highcharts-3d.js`, `modules/annotations.js`, `modules/no-data-to-display.js`, `modules/boost.js` (selected explicitly; boost is loaded last).
+
+The build checks matching official version banners, requires exactly the selected inputs, ignores unrelated files and preserves vendor license banners. It concatenates selected scripts before the standard HamkareBlazor IIFE; the publisher's consumers update the package and load the usual `HamkareBlazor.min.js` only. No runtime configuration or URL is needed.
+
+```sh
+dotnet pack src/HamkareBlazor/HamkareBlazor.csproj -c Release -p:IncludeLicensedHighcharts=true
+# Optional extra products:
+dotnet pack src/HamkareBlazor/HamkareBlazor.csproj -c Release -p:IncludeLicensedHighcharts=true '-p:HighchartsProducts=stock%2Cmap%2Cgantt'
+# Optional rich chart modules (only selected files required):
+dotnet pack src/HamkareBlazor/HamkareBlazor.csproj -c Release -p:IncludeLicensedHighcharts=true '-p:HighchartsModules=more%2C3d%2Cannotations%2Cno-data%2Cboost'
 ```
 
-The above names represent files installed by **your consuming application**, not assets in HamkareBlazor. Use matching versions and the module loading procedure documented for your selected Highcharts release/product. For an app bundling ESM/npm imports, load/install the engine and required modules in the application's own JS entrypoint and explicitly assign the resulting engine to `globalThis.Highcharts`. Do not mix incompatible product builds or module versions. In a production app, follow the licensing and deployment restrictions before loading or distributing anything.
+Only publish/distribute this local package where your Highcharts license expressly permits. The standard package MIT license does not extend to embedded vendor scripts. Never commit the local licensed bundle or vendor input. Use a disposable publisher checkout, and rebuild the default unlicensed bundle before making source changes; a marker guards accidental default packing of licensed output. Licensed output intentionally has no linked source map for combined vendor code. Default unlicensed builds remove the marker and exclude vendor source. A default package without the engine still reports an initialization error so a consumer can provide a graceful fallback. Independently installed authorized engines are also compatible with the bridge, but not required for this publisher workflow.
 
 When using Stock, Maps or Gantt, use the corresponding licensed product and its required modules rather than assuming Core contains it:
 
@@ -273,8 +282,9 @@ From repository root:
 
 ```sh
 node --test tests/Highcharts/highchartsInterop.test.mjs
+bun run tests/Highcharts/bundle.test.mjs
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net9.0 -p:SkipBunCompile=true
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net10.0 -p:SkipBunCompile=true
 ```
 
-When the toolchain is available, build both library target frameworks and verify packaging includes `wwwroot/highchartsInterop.mjs`. The ordinary chart bundle and old SVG components should be unchanged. Full acceptance requires running the synthetic examples in an actual interactive Blazor Server/WASM host with the app's independently licensed/authorized engine version: verify Core/static and async multi-level drilldown/breadcrumbs, update and point/series events, two independent charts, collapse/reopen/resizes, navigation/disposal, native callbacks, accessibility, and each additional product/module that the app intends to use. The fake-engine tests verify our bridge and race handling, not the actual Highcharts rendering, accessibility behavior, animation or commercial deployment.
+When the toolchain is available, build both library target frameworks and verify the standard `HamkareBlazor.min.js` contains `hamkareHighcharts` and packaging no longer includes a standalone `highchartsInterop.mjs`. Existing SVG chart components remain unchanged. Full acceptance requires running the synthetic examples in an actual interactive Blazor Server/WASM host with the app's independently licensed/authorized engine version: verify Core/static and async multi-level drilldown/breadcrumbs, update and point/series events, two independent charts, collapse/reopen/resizes, navigation/disposal, native callbacks, accessibility, and each additional product/module that the app intends to use. The fake-engine tests verify our bridge and race handling, not the actual Highcharts rendering, accessibility behavior, animation or commercial deployment.

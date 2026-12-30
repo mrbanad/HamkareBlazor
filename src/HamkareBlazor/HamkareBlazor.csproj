@@ -8,7 +8,8 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseExpression Condition="'$(IncludeLicensedHighcharts)' != 'true'">MIT</PackageLicenseExpression>
+    <PackageLicenseFile Condition="'$(IncludeLicensedHighcharts)' == 'true'">LICENSE-HIGHCHARTS-PUBLISHER.md</PackageLicenseFile>
     <PackageIcon>Nuget.png</PackageIcon>
     <Company>Hamkare</Company>
     <Authors>Mohammadreza Master</Authors>
@@ -46,6 +47,7 @@
 
   <ItemGroup>
     <None Include="..\..\LICENSE" Pack="true" Visible="false" PackagePath="" />
+    <None Include="..\..\LICENSE-HIGHCHARTS-PUBLISHER.md" Condition="'$(IncludeLicensedHighcharts)' == 'true'" Pack="true" Visible="false" PackagePath="" />
     <None Include="..\..\README.md" Pack="true" Visible="false" PackagePath="" />
     <None Include="..\..\content\Nuget.png" Pack="true" Visible="false" PackagePath="" />
   </ItemGroup>
@@ -110,33 +112,54 @@
   <ItemGroup>
     <JsAssetInputs Include="TScripts/**/*.js" />
     <ScssAssetInputs Include="Styles/**/*.scss" />
-    <WebAssetInputs Include="@(JsAssetInputs);@(ScssAssetInputs)" />
+    <WebAssetInputs Include="@(JsAssetInputs);@(ScssAssetInputs);build.mjs;build-js.mjs" />
     <UpToDateCheckInput Include="@(WebAssetInputs)" />
     <WebAssetOutputs Include="wwwroot/HamkareBlazor.min.js;wwwroot/HamkareBlazor.min.js.map;wwwroot/HamkareBlazor.min.css" />
   </ItemGroup>
   
   <PropertyGroup>
     <!-- Check if we're the first TFM when building directly (no outer build) -->
+    <IncludeLicensedHighcharts Condition="'$(IncludeLicensedHighcharts)' == ''">false</IncludeLicensedHighcharts>
+    <_HighchartsMarker>$(MSBuildProjectDirectory)/.licensed-highcharts-output</_HighchartsMarker>
+    <_HighchartsBuildArgs Condition="'$(IncludeLicensedHighcharts)' == 'true'">--licensed-highcharts --highcharts-products=&quot;$(HighchartsProducts)&quot; --highcharts-modules=&quot;$(HighchartsModules)&quot;</_HighchartsBuildArgs>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Vendor/Highcharts/**;.licensed-highcharts-output</DefaultItemExcludes>
     <_IsFirstTfm>false</_IsFirstTfm>
     <_IsFirstTfm Condition="'$(TargetFramework)' == 'net10.0'">true</_IsFirstTfm>
   </PropertyGroup>
 
-  <Target Name="BuildWebAssets" BeforeTargets="DispatchToInnerBuilds" Condition="'$(IsCrossTargetingBuild)' == 'true' AND '$(SkipBunCompile)' != 'true'" Inputs="@(WebAssetInputs)" Outputs="@(WebAssetOutputs)">
+  <!-- Omit incremental outputs while switching license modes or building a licensed package. -->
+  <ItemGroup Condition="'$(IncludeLicensedHighcharts)' != 'true' And !Exists('$(_HighchartsMarker)')">
+    <_WebAssetBuildOutputs Include="@(WebAssetOutputs)" />
+  </ItemGroup>
+
+  <Target Name="ValidateHighchartsPublisherMode" BeforeTargets="BuildWebAssets;BuildWebAssetsInner;PrepareForBuild;GenerateNuspec">
+    <Error Condition="'$(IncludeLicensedHighcharts)' != 'true' And '$(IncludeLicensedHighcharts)' != 'false'" Text="IncludeLicensedHighcharts must be true or false." />
+    <Error Condition="'$(HighchartsProducts)' != '' And ('$(IncludeLicensedHighcharts)' != 'true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(HighchartsProducts)', '^(stock|map|gantt)(,(stock|map|gantt))*$')))" Text="HighchartsProducts requires explicit licensed publisher mode and a comma-separated subset of stock,map,gantt." />
+    <Error Condition="'$(HighchartsModules)' != '' And ('$(IncludeLicensedHighcharts)' != 'true' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(HighchartsModules)', '^(more|3d|annotations|no-data|boost)(,(more|3d|annotations|no-data|boost))*$')))" Text="HighchartsModules requires explicit licensed publisher mode and a comma-separated subset of more,3d,annotations,no-data,boost." />
+    <Error Condition="'$(SkipBunCompile)' == 'true' And ('$(IncludeLicensedHighcharts)' == 'true' Or Exists('$(_HighchartsMarker)'))" Text="Do not skip the standard bundle build for licensed Highcharts output." />
+  </Target>
+
+  <Target Name="GuardHighchartsPack" BeforeTargets="GenerateNuspec">
+    <Error Condition="'$(IncludeLicensedHighcharts)' != 'true' And Exists('$(_HighchartsMarker)')" Text="A licensed local Highcharts bundle cannot be packed in default mode; rebuild the unlicensed standard output first." />
+    <Error Condition="'$(IncludeLicensedHighcharts)' == 'true' And !Exists('$(_HighchartsMarker)')" Text="Licensed Highcharts output is missing; build the package with the explicit publisher property." />
+  </Target>
+
+  <Target Name="BuildWebAssets" BeforeTargets="DispatchToInnerBuilds" Condition="'$(IsCrossTargetingBuild)' == 'true' AND '$(SkipBunCompile)' != 'true'" Inputs="@(WebAssetInputs)" Outputs="@(_WebAssetBuildOutputs)">
 
     <Message Importance="High" Text="Building HamkareBlazor web assets (outer build)" />
 
     <Exec Command="$(BunToolRestore)" WorkingDirectory="$(MSBuildProjectDirectory)" />
 
-    <Exec Command="$(BunWrapper) run build.mjs" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="$(BunWrapper) run build.mjs $(_HighchartsBuildArgs)" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
-  <Target Name="BuildWebAssetsInner" BeforeTargets="ResolveProjectStaticWebAssets" Condition="'$(IsCrossTargetingBuild)' != 'true'&#xA;                AND '$(DesignTimeBuild)' != 'true'&#xA;                AND '$(_IsFirstTfm)' == 'true'&#xA;                AND '$(SkipBunCompile)' != 'true'" Inputs="@(WebAssetInputs)" Outputs="@(WebAssetOutputs)">
+  <Target Name="BuildWebAssetsInner" BeforeTargets="ResolveProjectStaticWebAssets" Condition="'$(IsCrossTargetingBuild)' != 'true'&#xA;                AND '$(DesignTimeBuild)' != 'true'&#xA;                AND '$(_IsFirstTfm)' == 'true'&#xA;                AND '$(SkipBunCompile)' != 'true'" Inputs="@(WebAssetInputs)" Outputs="@(_WebAssetBuildOutputs)">
 
     <Message Importance="High" Text="Building HamkareBlazor web assets (inner build, TFM: $(TargetFramework))" />
 
     <Exec Command="$(BunToolRestore)" WorkingDirectory="$(MSBuildProjectDirectory)" />
 
-    <Exec Command="$(BunWrapper) run build.mjs" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="$(BunWrapper) run build.mjs $(_HighchartsBuildArgs)" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
   <Target Name="RegisterGeneratedAssets" BeforeTargets="ResolveProjectStaticWebAssets" Condition="'$(IsCrossTargetingBuild)' != 'true'&#xA;                AND '$(DesignTimeBuild)' != 'true'&#xA;                AND '$(SkipBunCompile)' != 'true'">
@@ -172,6 +195,8 @@
   <!--Dont Include in build output-->
   <ItemGroup>
     <Content Remove="build.mjs" />
+    <Content Remove="build-js.mjs;Vendor/Highcharts/**;.licensed-highcharts-output" />
+    <None Remove="Vendor/Highcharts/**;.licensed-highcharts-output" />
     <Content Remove="wwwroot/DoNotRemove.txt" />
     <Content Remove="wwwroot/css/HamkareBlazor.css" />
     <!--macOS hidden file (causes problems with dotnet pack)-->

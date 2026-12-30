@@ -1,5 +1,7 @@
 // A small dependency-free .NET contract smoke test; it does not render Highcharts.
 using System.Text.Json;
+using System.Reflection;
+using Microsoft.JSInterop;
 using HamkareBlazor;
 
 static void Check(bool condition, string message)
@@ -54,4 +56,32 @@ try
 }
 catch (ObjectDisposedException) { }
 
+// Exercise the actual managed component lifecycle and confirm it targets the standard
+// JS bundle global rather than importing a separate bridge module.
+var runtime = new RecordingRuntime();
+await using var globalChart = new HamkareHighcharts();
+var componentType = typeof(HamkareHighcharts);
+componentType.GetProperty("JsRuntime", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(globalChart, runtime);
+await (Task)componentType.GetMethod("OnAfterRenderAsync", BindingFlags.Instance | BindingFlags.NonPublic)!
+    .Invoke(globalChart, [true])!;
+Check(globalChart.IsReady, "Global bridge did not initialize.");
+await globalChart.ReflowAsync();
+await globalChart.DisposeAsync();
+Check(runtime.Calls.SequenceEqual(["hamkareHighcharts.create", "hamkareHighcharts.reflow", "hamkareHighcharts.destroy"]),
+    "Chart calls must use the standard bundle global only.");
+
 Console.WriteLine("Highcharts managed contract smoke passed (no proprietary engine required).");
+
+sealed class RecordingRuntime : IJSRuntime
+{
+    public List<string> Calls { get; } = [];
+
+    public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+    {
+        Calls.Add(identifier);
+        return ValueTask.FromResult(identifier == "hamkareHighcharts.create" ? (TValue)(object)true : default!);
+    }
+
+    public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+        => InvokeAsync<TValue>(identifier, args);
+}
