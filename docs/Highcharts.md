@@ -21,12 +21,12 @@ Official documentation:
 
 The default public package contains only the MIT bridge, not the Highcharts engine. If a publisher holds the appropriate license for the intended use and distribution, put the matching official browser distributions locally in the gitignored `src/HamkareBlazor/Vendor/Highcharts/` directory:
 
-- `highcharts.js`
+- `package.json`, `LICENSE.txt`, `css/highcharts.css` and `highcharts.js` from the exact same official distribution.
 - `modules/drilldown.js`, `modules/exporting.js`, `modules/export-data.js`, `modules/accessibility.js`
 - Optional matching `modules/stock.js`, `modules/map.js`, `modules/gantt.js` (selected explicitly).
 - Optional rich modules `highcharts-more.js`, `highcharts-3d.js`, `modules/annotations.js`, `modules/no-data-to-display.js`, `modules/boost.js` (selected explicitly; boost is loaded last).
 
-The build checks matching official version banners, requires exactly the selected inputs, ignores unrelated files and preserves vendor license banners. It concatenates selected scripts before the standard HamkareBlazor IIFE; the publisher's consumers update the package and load the usual `HamkareBlazor.min.js` only. No runtime configuration or URL is needed.
+The build checks matching official product version banners and package manifest, requires exactly the selected inputs, ignores unrelated files, preserves vendor license banners and includes the original license notice. The official self-contained styled-mode CSS is appended only to the licensed standard `HamkareBlazor.min.css` output. Both JS and CSS must finish before the publisher pack guard succeeds. It concatenates selected scripts before the standard HamkareBlazor IIFE; the publisher's consumers update the package and load the usual `HamkareBlazor.min.js` only. No runtime configuration or URL is needed.
 
 ```sh
 dotnet pack src/HamkareBlazor/HamkareBlazor.csproj -c Release -p:IncludeLicensedHighcharts=true
@@ -36,7 +36,7 @@ dotnet pack src/HamkareBlazor/HamkareBlazor.csproj -c Release -p:IncludeLicensed
 dotnet pack src/HamkareBlazor/HamkareBlazor.csproj -c Release -p:IncludeLicensedHighcharts=true '-p:HighchartsModules=more%2C3d%2Cannotations%2Cno-data%2Cboost'
 ```
 
-Only publish/distribute this local package where your Highcharts license expressly permits. The standard package MIT license does not extend to embedded vendor scripts. Never commit the local licensed bundle or vendor input. Use a disposable publisher checkout, and rebuild the default unlicensed bundle before making source changes; a marker guards accidental default packing of licensed output. Licensed output intentionally has no linked source map for combined vendor code. Default unlicensed builds remove the marker and exclude vendor source. A default package without the engine still reports an initialization error so a consumer can provide a graceful fallback. Independently installed authorized engines are also compatible with the bridge, but not required for this publisher workflow.
+Only publish/distribute this local package where your Highcharts license expressly permits. The standard package MIT license does not extend to embedded vendor scripts. Never commit the local licensed bundle or vendor input. Use a disposable publisher checkout, and rebuild the default unlicensed bundle before making source changes; a marker guards accidental default packing of licensed output. Licensed output intentionally has no linked source map for combined vendor code. The marker is cleared only after a complete default JS and CSS build. Default unlicensed builds remove the marker and exclude vendor source. A default package without the engine still reports an initialization error so a consumer can provide a graceful fallback. Independently installed authorized engines are also compatible with the bridge, but not required for this publisher workflow.
 
 When using Stock, Maps or Gantt, use the corresponding licensed product and its required modules rather than assuming Core contains it:
 
@@ -283,8 +283,10 @@ From repository root:
 ```sh
 node --test tests/Highcharts/highchartsInterop.test.mjs
 bun run tests/Highcharts/bundle.test.mjs
+# Optional native smoke after a licensed build with all products and rich modules:
+HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/native-browser.test.mjs
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net9.0 -p:SkipBunCompile=true
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net10.0 -p:SkipBunCompile=true
 ```
 
-When the toolchain is available, build both library target frameworks and verify the standard `HamkareBlazor.min.js` contains `hamkareHighcharts` and packaging no longer includes a standalone `highchartsInterop.mjs`. Existing SVG chart components remain unchanged. Full acceptance requires running the synthetic examples in an actual interactive Blazor Server/WASM host with the app's independently licensed/authorized engine version: verify Core/static and async multi-level drilldown/breadcrumbs, update and point/series events, two independent charts, collapse/reopen/resizes, navigation/disposal, native callbacks, accessibility, and each additional product/module that the app intends to use. The fake-engine tests verify our bridge and race handling, not the actual Highcharts rendering, accessibility behavior, animation or commercial deployment.
+When the toolchain is available, build both library target frameworks and verify the standard `HamkareBlazor.min.js` contains `hamkareHighcharts` and packaging no longer includes a standalone `highchartsInterop.mjs`. Existing SVG chart components remain unchanged. Full acceptance requires running the synthetic examples in an actual interactive Blazor Server/WASM host with the app's independently licensed/authorized engine version: verify Core/static and async multi-level drilldown/breadcrumbs, update and point/series events, two independent charts, collapse/reopen/resizes, navigation/disposal, native callbacks, accessibility, and each additional product/module that the app intends to use. The fake-engine tests verify our bridge and race handling, not real native rendering. The optional native browser smoke needs an installed Playwright/Chromium and your own authorized licensed standard JS/CSS output including Stock, Map, Gantt and more; it exercises six real synthetic charts, native drilldown/back, async drilldown, CSS, credits and disposal with external requests blocked. Set HAMKARE_PLAYWRIGHT_MODULE to the path to your existing Playwright module if needed; HAMKARE_CHROMIUM_PATH and HAMKARE_CHROMIUM_ARGS optionally specify your existing browser executable/arguments. This is not a license grant, an accessibility certification, or production deployment verification.

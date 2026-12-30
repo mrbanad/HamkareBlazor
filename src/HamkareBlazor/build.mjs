@@ -16,7 +16,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as sass from "sass";
 import { ESLint } from "eslint";
-import { buildStandardJS } from "./build-js.mjs";
+import { buildStandardJS, finishStandardCSS } from "./build-js.mjs";
 
 const scriptFilename = fileURLToPath(import.meta.url);
 const scriptDirectory = path.dirname(scriptFilename);
@@ -49,6 +49,14 @@ function printTimings() {
     timings.length = 0;
 }
 
+function publisherOptions() {
+    return {
+        licensed: process.argv.includes("--licensed-highcharts"),
+        products: process.argv.find(x => x.startsWith("--highcharts-products="))?.split("=", 2)[1] ?? "",
+        modules: process.argv.find(x => x.startsWith("--highcharts-modules="))?.split("=", 2)[1] ?? ""
+    };
+}
+
 async function buildJS() {
     console.log("Building JS bundle", jsEntrypoint);
     const timer = startTimer("build-js");
@@ -58,11 +66,7 @@ async function buildJS() {
         process.exit(1);
     }
 
-    await buildStandardJS({
-        licensed: process.argv.includes("--licensed-highcharts"),
-        products: process.argv.find(x => x.startsWith("--highcharts-products="))?.split("=", 2)[1] ?? "",
-        modules: process.argv.find(x => x.startsWith("--highcharts-modules="))?.split("=", 2)[1] ?? ""
-    });
+    await buildStandardJS(publisherOptions());
 
     timer.stop();
 }
@@ -113,6 +117,7 @@ function buildSCSS() {
     console.log("Writing SCSS bundle", scssOutput);
     fs.mkdirSync(path.dirname(scssOutput), { recursive: true });
     fs.writeFileSync(scssOutput, result.css);
+    finishStandardCSS(publisherOptions());
 
     timer.stop();
 }
@@ -142,6 +147,7 @@ if (process.argv.includes("watch")) {
             try {
                 await eslint();
                 await buildJS();
+                buildSCSS();
                 printTimings();
             } catch (e) {
                 console.error("JS build failed:", e);
@@ -152,10 +158,11 @@ if (process.argv.includes("watch")) {
     const scssWatcher = fs.watch(
         scssInputDir,
         { recursive: true },
-        (eventType, filename) => {
+        async (eventType, filename) => {
             if (filename.endsWith(".scss")) {
                 console.log(`SCSS file changed: ${eventType} ${filename}`);
                 try {
+                    await buildJS();
                     buildSCSS();
                     printTimings();
                 } catch (e) {

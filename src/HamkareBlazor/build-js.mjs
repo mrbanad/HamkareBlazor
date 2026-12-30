@@ -10,11 +10,13 @@ const project = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(project, "Vendor", "Highcharts");
 const output = path.join(project, "wwwroot", "HamkareBlazor.min.js");
 const marker = path.join(project, ".licensed-highcharts-output");
+const cssMarker = path.join(project, ".licensed-highcharts-css-complete");
+const cssOutput = path.join(project, "wwwroot", "HamkareBlazor.min.css");
 const common = ["drilldown", "exporting", "export-data", "accessibility"];
 const allowedProducts = ["stock", "map", "gantt"];
 const optionalModules = ["more", "3d", "annotations", "no-data", "boost"];
 
-function localScript(name) {
+function localContent(name) {
     const filename = path.join(root, name);
     if (!fs.existsSync(filename) || !fs.statSync(filename).isFile())
         throw new Error("Missing licensed Highcharts build input: " + name);
@@ -23,9 +25,13 @@ function localScript(name) {
     const realPath = fs.realpathSync(filename);
     if (!realPath.startsWith(realRoot + path.sep))
         throw new Error("Highcharts input is outside the local vendor directory: " + name);
-    const content = fs.readFileSync(realPath, "utf8");
+    return fs.readFileSync(realPath, "utf8");
+}
+
+function localScript(name) {
+    const content = localContent(name);
     // Match official distribution license banners; fail closed if the version is absent.
-    const version = content.slice(0, 2048).match(/Highcharts(?:\s+(?:JS|Stock|Maps|Gantt))?\s+v(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)/i)?.[1];
+    const version = content.slice(0, 2048).match(/(?:Highcharts(?:\s+(?:Stock|Maps|Gantt))?|Highstock|Highmaps)(?:\s+JS)?\s+v(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)/i)?.[1];
     if (!version) throw new Error("Highcharts version banner is missing: " + name);
     return { name, version, content: content.replace(/^\uFEFF/, "").replace(/^\s*\/\/[@#]\s*sourceMappingURL=.*$/gm, "") };
 }
@@ -46,7 +52,16 @@ export function readLicensedHighcharts(products, modules = "") {
     const version = scripts[0].version;
     if (scripts.some(x => x.version !== version))
         throw new Error("All selected Highcharts scripts must have the same version as highcharts.js.");
-    return { version, products: allowedProducts.filter(x => selected.includes(x)), modules: optionalModules.filter(x => extras.includes(x)), scripts };
+    const manifest = JSON.parse(localContent("package.json"));
+    if (manifest.name !== "highcharts" || manifest.version !== version)
+        throw new Error("Highcharts package.json must match the selected distribution version.");
+    const css = localContent("css/highcharts.css");
+    if (!css.trim()) throw new Error("Highcharts stylesheet is empty.");
+    // The official styled-mode stylesheet is self-contained; never introduce runtime imports.
+    if (/@import\s|url\s*\(/i.test(css)) throw new Error("Highcharts stylesheet must be self-contained.");
+    const license = localContent("LICENSE.txt");
+    if (!license.trim()) throw new Error("Highcharts license notice is missing.");
+    return { version, products: allowedProducts.filter(x => selected.includes(x)), modules: optionalModules.filter(x => extras.includes(x)), scripts, css };
 }
 
 export async function buildStandardJS({ licensed = false, products = "", modules = "" } = {}) {
@@ -58,7 +73,8 @@ export async function buildStandardJS({ licensed = false, products = "", modules
     if (vendor) {
         // Set the guard before modifying the standard output. Failed licensed builds cannot
         // accidentally be packed as the public/default package.
-        fs.writeFileSync(marker, JSON.stringify({ version: vendor.version, products: vendor.products, modules: vendor.modules }));
+        fs.rmSync(cssMarker, { force: true });
+        fs.writeFileSync(marker, JSON.stringify({ version: vendor.version, products: vendor.products, modules: vendor.modules, cssIncluded: false }));
     }
     const result = await Bun.build({
         entrypoints: [entry],
@@ -75,10 +91,25 @@ export async function buildStandardJS({ licensed = false, products = "", modules
         // Hamkare wrapper IIFE follows all vendor scripts; there is still just one browser JS.
         const bridge = fs.readFileSync(output, "utf8").replace(/^\s*\/\/[@#]\s*sourceMappingURL=.*$/gm, "");
         fs.writeFileSync(output, vendor.scripts.map(x => x.content).join("\n;\n") + "\n;\n" + bridge);
-    } else {
-        // Never clear the marker until a clean default bundle has actually been generated.
-        fs.rmSync(marker, { force: true });
     }
+    // Only the completed stylesheet build may clear a licensed marker.
+}
+
+// Called only after Sass successfully generates the standard Hamkare stylesheet.
+export function finishStandardCSS({ licensed = false, products = "", modules = "" } = {}) {
+    if (!licensed) {
+        fs.rmSync(marker, { force: true });
+        fs.rmSync(cssMarker, { force: true });
+        return;
+    }
+    const vendor = readLicensedHighcharts(products, modules);
+    const expected = { version: vendor.version, products: vendor.products, modules: vendor.modules, cssIncluded: false };
+    const previous = JSON.parse(fs.readFileSync(marker, "utf8"));
+    if (JSON.stringify(previous) !== JSON.stringify(expected))
+        throw new Error("Build the matching licensed JavaScript before the stylesheet.");
+    fs.appendFileSync(cssOutput, "\n/* Highcharts styled-mode stylesheet, separately licensed. */\n" + vendor.css);
+    fs.writeFileSync(marker, JSON.stringify({ ...expected, cssIncluded: true }));
+    fs.writeFileSync(cssMarker, "complete\n");
 }
 
 if (import.meta.main) {
