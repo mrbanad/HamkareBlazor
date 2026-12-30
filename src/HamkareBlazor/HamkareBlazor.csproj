@@ -122,6 +122,8 @@
     <IncludeLicensedHighcharts Condition="'$(IncludeLicensedHighcharts)' == ''">false</IncludeLicensedHighcharts>
     <_HighchartsMarker>$(MSBuildProjectDirectory)/.licensed-highcharts-output</_HighchartsMarker>
     <_HighchartsCssMarker>$(MSBuildProjectDirectory)/.licensed-highcharts-css-complete</_HighchartsCssMarker>
+    <!-- Both TFMs share generated web assets; publisher builds must serialize writes. -->
+    <BuildInParallel Condition="'$(IncludeLicensedHighcharts)' == 'true' Or Exists('$(_HighchartsMarker)') Or Exists('$(_HighchartsCssMarker)')">false</BuildInParallel>
     <_BunBuildCommand>$(BunWrapper)</_BunBuildCommand>
     <_BunBuildCommand Condition="'$(BunExecutable)' != ''">&quot;$(BunExecutable)&quot;</_BunBuildCommand>
     <_HighchartsBuildArgs Condition="'$(IncludeLicensedHighcharts)' == 'true'">--licensed-highcharts --highcharts-products=&quot;$(HighchartsProducts)&quot; --highcharts-modules=&quot;$(HighchartsModules)&quot;</_HighchartsBuildArgs>
@@ -129,11 +131,6 @@
     <_IsFirstTfm>false</_IsFirstTfm>
     <_IsFirstTfm Condition="'$(TargetFramework)' == 'net10.0'">true</_IsFirstTfm>
   </PropertyGroup>
-
-  <!-- Omit incremental outputs while switching license modes or building a licensed package. -->
-  <ItemGroup Condition="'$(IncludeLicensedHighcharts)' != 'true' And !Exists('$(_HighchartsMarker)') And !Exists('$(_HighchartsCssMarker)')">
-    <_WebAssetBuildOutputs Include="@(WebAssetOutputs)" />
-  </ItemGroup>
 
   <Target Name="ValidateHighchartsPublisherMode" BeforeTargets="BuildWebAssets;BuildWebAssetsInner;PrepareForBuild;GenerateNuspec">
     <Error Condition="'$(IncludeLicensedHighcharts)' != 'true' And '$(IncludeLicensedHighcharts)' != 'false'" Text="IncludeLicensedHighcharts must be true or false." />
@@ -146,9 +143,25 @@
     <Error Condition="'$(IncludeLicensedHighcharts)' != 'true' And (Exists('$(_HighchartsMarker)') Or Exists('$(_HighchartsCssMarker)'))" Text="A licensed local Highcharts bundle cannot be packed in default mode; rebuild the unlicensed standard output first." />
     <Error Condition="'$(IncludeLicensedHighcharts)' == 'true' And !Exists('$(_HighchartsMarker)')" Text="Licensed Highcharts output is missing; build the package with the explicit publisher property." />
     <Error Condition="'$(IncludeLicensedHighcharts)' == 'true' And !Exists('$(_HighchartsCssMarker)')" Text="Licensed Highcharts stylesheet output is missing; run the full standard JS and CSS build." />
+    <ReadLinesFromFile File="$(_HighchartsCssMarker)" Condition="'$(IncludeLicensedHighcharts)' == 'true'">
+      <Output TaskParameter="Lines" ItemName="_ExpectedLicensedHashes" />
+    </ReadLinesFromFile>
+    <GetFileHash Files="$(MSBuildProjectDirectory)/wwwroot/HamkareBlazor.min.js;$(MSBuildProjectDirectory)/wwwroot/HamkareBlazor.min.css" Algorithm="SHA256" Condition="'$(IncludeLicensedHighcharts)' == 'true'">
+      <Output TaskParameter="Items" ItemName="_ActualLicensedHashes" />
+    </GetFileHash>
+    <Error Condition="'$(IncludeLicensedHighcharts)' == 'true' And '@(_ExpectedLicensedHashes)' != '@(_ActualLicensedHashes->'%(FileHash)')'" Text="Licensed Highcharts standard asset hashes do not match the completed build. Rebuild before packing." />
   </Target>
 
-  <Target Name="BuildWebAssets" BeforeTargets="DispatchToInnerBuilds" Condition="'$(IsCrossTargetingBuild)' == 'true' AND '$(SkipBunCompile)' != 'true'" Inputs="@(WebAssetInputs)" Outputs="@(_WebAssetBuildOutputs)">
+  <!-- A target with Inputs but an empty Outputs list is skipped by MSBuild.
+       Explicit publisher/transition builds intentionally have no incremental Inputs/Outputs. -->
+  <Target Name="BuildWebAssetsForced" BeforeTargets="DispatchToInnerBuilds;ResolveProjectStaticWebAssets"
+          Condition="'$(DesignTimeBuild)' != 'true' And '$(SkipBunCompile)' != 'true' And ('$(IncludeLicensedHighcharts)' == 'true' Or Exists('$(_HighchartsMarker)') Or Exists('$(_HighchartsCssMarker)'))">
+    <Message Importance="High" Text="Building HamkareBlazor publisher/transition web assets" />
+    <Exec Command="$(BunToolRestore)" WorkingDirectory="$(MSBuildProjectDirectory)" Condition="'$(BunExecutable)' == ''" />
+    <Exec Command="$(_BunBuildCommand) run build.mjs $(_HighchartsBuildArgs)" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <Target Name="BuildWebAssets" BeforeTargets="DispatchToInnerBuilds" Condition="'$(IsCrossTargetingBuild)' == 'true' AND '$(SkipBunCompile)' != 'true' AND '$(IncludeLicensedHighcharts)' != 'true' AND !Exists('$(_HighchartsMarker)') AND !Exists('$(_HighchartsCssMarker)')" Inputs="@(WebAssetInputs)" Outputs="@(WebAssetOutputs)">
 
     <Message Importance="High" Text="Building HamkareBlazor web assets (outer build)" />
 
@@ -157,7 +170,7 @@
     <Exec Command=" $(_BunBuildCommand) run build.mjs $(_HighchartsBuildArgs)" WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
-  <Target Name="BuildWebAssetsInner" BeforeTargets="ResolveProjectStaticWebAssets" Condition="'$(IsCrossTargetingBuild)' != 'true'&#xA;                AND '$(DesignTimeBuild)' != 'true'&#xA;                AND '$(_IsFirstTfm)' == 'true'&#xA;                AND '$(SkipBunCompile)' != 'true'" Inputs="@(WebAssetInputs)" Outputs="@(_WebAssetBuildOutputs)">
+  <Target Name="BuildWebAssetsInner" BeforeTargets="ResolveProjectStaticWebAssets" Condition="'$(IsCrossTargetingBuild)' != 'true'&#xA;                AND '$(DesignTimeBuild)' != 'true'&#xA;                AND '$(_IsFirstTfm)' == 'true'&#xA;                AND '$(SkipBunCompile)' != 'true' AND '$(IncludeLicensedHighcharts)' != 'true' AND !Exists('$(_HighchartsMarker)') AND !Exists('$(_HighchartsCssMarker)')" Inputs="@(WebAssetInputs)" Outputs="@(WebAssetOutputs)">
 
     <Message Importance="High" Text="Building HamkareBlazor web assets (inner build, TFM: $(TargetFramework))" />
 

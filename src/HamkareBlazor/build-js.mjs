@@ -3,6 +3,7 @@
  * intentionally publisher-only; consumers never need a separate script URL.
  */
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -109,7 +110,8 @@ export function finishStandardCSS({ licensed = false, products = "", modules = "
         throw new Error("Build the matching licensed JavaScript before the stylesheet.");
     fs.appendFileSync(cssOutput, "\n/* Highcharts styled-mode stylesheet, separately licensed. */\n" + vendor.css);
     fs.writeFileSync(marker, JSON.stringify({ ...expected, cssIncluded: true }));
-    fs.writeFileSync(cssMarker, "complete\n");
+    const digest = filename => createHash("sha256").update(fs.readFileSync(filename)).digest("hex").toUpperCase();
+    fs.writeFileSync(cssMarker, digest(output) + "\n" + digest(cssOutput) + "\n");
 }
 
 if (import.meta.main) {

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
+import { createHash } from "node:crypto";
 
 // The generated real standard bundle must expose both the existing helpers and
 // the new global, with no engine and no second standalone script.
@@ -73,6 +74,8 @@ try {
     finishStandardCSS({ licensed:true, products:"gantt,stock", modules:"boost,no-data,annotations,3d,more" });
     assert.equal(JSON.parse(fs.readFileSync(marker,"utf8")).cssIncluded,true);
     assert.equal(fs.existsSync(cssMarker),true);
+    const sha = filename => createHash("sha256").update(fs.readFileSync(filename)).digest("hex").toUpperCase();
+    assert.deepEqual(fs.readFileSync(cssMarker,"utf8").trim().split("\n"),[sha(file),sha(cssFile)]);
     assert.match(fs.readFileSync(cssFile,"utf8"), /hamkare-test.*[\s\S]*highcharts-root/);
     assert.equal(fs.readdirSync(path.join(temp,"wwwroot")).filter(x=>x.endsWith(".js")).length,1);
     put("modules/drilldown.js","", "12.3.0");

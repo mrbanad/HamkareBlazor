@@ -26,7 +26,7 @@ The default public package contains only the MIT bridge, not the Highcharts engi
 - Optional matching `modules/stock.js`, `modules/map.js`, `modules/gantt.js` (selected explicitly).
 - Optional rich modules `highcharts-more.js`, `highcharts-3d.js`, `modules/annotations.js`, `modules/no-data-to-display.js`, `modules/boost.js` (selected explicitly; boost is loaded last).
 
-The build checks matching official product version banners and package manifest, requires exactly the selected inputs, ignores unrelated files, preserves vendor license banners and includes the original license notice. The official self-contained styled-mode CSS is appended only to the licensed standard `HamkareBlazor.min.css` output. Both JS and CSS must finish before the publisher pack guard succeeds. It concatenates selected scripts before the standard HamkareBlazor IIFE; the publisher's consumers update the package and load the usual `HamkareBlazor.min.js` only. No runtime configuration or URL is needed.
+The build checks matching official product version banners and package manifest, requires exactly the selected inputs, ignores unrelated files, preserves vendor license banners and includes the original license notice. The official self-contained styled-mode CSS is appended only to the licensed standard `HamkareBlazor.min.css` output. Both JS and CSS must finish and match recorded SHA-256 hashes before the publisher pack guard succeeds. Explicit publisher builds bypass incremental asset skipping and serialize shared web asset generation. It concatenates selected scripts before the standard HamkareBlazor IIFE; the publisher's consumers update the package and load the usual `HamkareBlazor.min.js` only. No runtime configuration or URL is needed.
 
 ```sh
 dotnet pack src/HamkareBlazor/HamkareBlazor.csproj -c Release -p:IncludeLicensedHighcharts=true
@@ -283,6 +283,7 @@ From repository root:
 ```sh
 node --test tests/Highcharts/highchartsInterop.test.mjs
 bun run tests/Highcharts/bundle.test.mjs
+bun run tests/Highcharts/publisher-pack-guard.test.mjs
 # Optional native smoke after a licensed build with all products and rich modules:
 HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/native-browser.test.mjs
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net9.0 -p:SkipBunCompile=true
