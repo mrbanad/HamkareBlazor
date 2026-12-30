@@ -50,10 +50,16 @@ function printTimings() {
 }
 
 function publisherOptions() {
+    const manifest = path.join(scriptDirectory, "..", "node_modules", "highcharts", "package.json");
+    if (!fs.existsSync(manifest))
+        throw new Error("Highcharts is required. Restore the pinned dependencies in src using bun install --frozen-lockfile.");
+    const expected = JSON.parse(fs.readFileSync(path.join(scriptDirectory, "..", "package.json"), "utf8")).dependencies.highcharts;
+    if (JSON.parse(fs.readFileSync(manifest, "utf8")).version !== expected)
+        throw new Error("Highcharts dependency version differs from the pinned version; restore dependencies.");
     return {
-        licensed: process.argv.includes("--licensed-highcharts"),
-        products: process.argv.find(x => x.startsWith("--highcharts-products="))?.split("=", 2)[1] ?? "",
-        modules: process.argv.find(x => x.startsWith("--highcharts-modules="))?.split("=", 2)[1] ?? ""
+        licensed: true,
+        products: process.argv.find(x => x.startsWith("--highcharts-products="))?.split("=", 2)[1] ?? "stock,map,gantt",
+        modules: process.argv.find(x => x.startsWith("--highcharts-modules="))?.split("=", 2)[1] ?? "more,3d,annotations,no-data,boost"
     };
 }
 

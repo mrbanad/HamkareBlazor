@@ -1,6 +1,6 @@
 /**
- * Standard HamkareBlazor JS build. The optional local Highcharts input is
- * intentionally publisher-only; consumers never need a separate script URL.
+ * Standard HamkareBlazor JS build. The version-pinned Highcharts dependency is
+ * resolved at build time; consumers never need a separate script URL.
  */
 import fs from "node:fs";
 import { createHash } from "node:crypto";
@@ -8,7 +8,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const project = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(project, "Vendor", "Highcharts");
+const installed = path.join(project, "..", "node_modules", "highcharts");
+// The local directory is retained only for isolated synthetic helper tests.
+const root = fs.existsSync(path.join(installed, "package.json")) ? installed : path.join(project, "Vendor", "Highcharts");
 const output = path.join(project, "wwwroot", "HamkareBlazor.min.js");
 const marker = path.join(project, ".licensed-highcharts-output");
 const cssMarker = path.join(project, ".licensed-highcharts-css-complete");
@@ -20,7 +22,7 @@ const optionalModules = ["more", "3d", "annotations", "no-data", "boost"];
 function localContent(name) {
     const filename = path.join(root, name);
     if (!fs.existsSync(filename) || !fs.statSync(filename).isFile())
-        throw new Error("Missing licensed Highcharts build input: " + name);
+        throw new Error("Missing Highcharts build input (restore pinned npm dependencies): " + name);
     // Do not follow symlinks outside the publisher's fixed input directory.
     const realRoot = fs.realpathSync(root);
     const realPath = fs.realpathSync(filename);

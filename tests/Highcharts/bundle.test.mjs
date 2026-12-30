@@ -5,10 +5,23 @@ import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
 import { createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
 
-// The generated real standard bundle must expose both the existing helpers and
-// the new global, with no engine and no second standalone script.
-const fullBundle = fs.readFileSync(new URL("../../src/HamkareBlazor/wwwroot/HamkareBlazor.min.js", import.meta.url), "utf8");
+// Build the real bridge sources in an isolated fixture, leaving the actual
+// licensed build output untouched even when this test runs after Pack.
+const baseline = fs.mkdtempSync(path.join(os.tmpdir(), "hamkare-baseline-test-"));
+let fullBundle;
+try {
+    const source = fileURLToPath(new URL("../../src/HamkareBlazor/", import.meta.url));
+    fs.cpSync(path.join(source, "TScripts"), path.join(baseline, "TScripts"), { recursive: true });
+    fs.copyFileSync(path.join(source, "build-js.mjs"), path.join(baseline, "build-js.mjs"));
+    fs.mkdirSync(path.join(baseline, "wwwroot"));
+    const baselineBuild = Bun.spawnSync([process.execPath, path.join(baseline, "build-js.mjs")]);
+    assert.equal(baselineBuild.exitCode, 0, baselineBuild.stderr.toString());
+    fullBundle = fs.readFileSync(path.join(baseline, "wwwroot/HamkareBlazor.min.js"), "utf8");
+} finally {
+    fs.rmSync(baseline, { recursive: true, force: true });
+}
 const browser = vm.createContext({
     console, setTimeout, clearTimeout,
     getComputedStyle() { return { getPropertyValue() { return ""; } }; },
