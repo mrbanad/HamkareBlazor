@@ -46,6 +46,10 @@ The wrapper uses the active HamkareThemeProvider CSS variables for background, t
 
 Highcharts inherits the active Hamkare default font family in normal and styled modes, including titles, axes, labels, legends and tooltips. The CSS variable remains live; explicit native font styles in normal mode and custom CSS in styled mode can still customize a chart.
 
+### Export menu localization
+
+The native context/export menu (full screen, print, image/PDF/CSV/XLS downloads, and data table commands when enabled) follows `CultureInfo.CurrentUICulture` in HamkareBlazor: Persian (`fa`), English (`en`), Arabic (`ar`) and Turkish (`tr`), including regional cultures. Unsupported or invariant cultures fall back to English. No consumer-side configuration is required. The translations are per chart, preserve explicitly supplied native `lang` options and do not change the engine's global language, date/number formatting, export configuration or supported formats. If the UI culture changes and the component rerenders, it recreates the root with the new language, just like a root options change.
+
 ## Design and API
 
 `Options` is a `System.Text.Json.JsonElement` object carrying **native Highcharts options**. The wrapper does not enumerate or restrict series types/options. It supports arbitrary JSON-compatible native configuration, including axes, chart type, series, point shapes, map data/GeoJSON, annotations, tooltips, legends, styling, accessibility, drilldown, and export settings, subject to the installed engine/modules and official API. `HighchartsJson.Object` and `HighchartsJson.Data` parse and clone ordinary JSON without reflection or evaluating code. Applications may also supply a JSON element produced by their own serializer/source-generated context.
@@ -285,6 +289,7 @@ bun run tests/Highcharts/publisher-pack-guard.test.mjs
 HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/native-browser.test.mjs
 HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/theme-browser.test.mjs
 HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/typography-browser.test.mjs
+HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/export-language-browser.test.mjs
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net9.0 -p:SkipBunCompile=true
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net10.0 -p:SkipBunCompile=true
 ```

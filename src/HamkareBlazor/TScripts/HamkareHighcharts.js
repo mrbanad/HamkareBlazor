@@ -7,6 +7,97 @@ const tracked = new Set();
 let removalObserver;
 let nextRequestId = 0;
 
+// Export-menu translations are component-local defaults. Use .NET UI culture,
+// not browser language or formatting culture. Do not touch Highcharts.setOptions.
+const exportMenuLanguages = {
+    en: {
+        contextButtonTitle: "Chart context menu",
+        viewFullscreen: "View in full screen",
+        exitFullscreen: "Exit from full screen",
+        printChart: "Print chart",
+        downloadPNG: "Download PNG image",
+        downloadJPEG: "Download JPEG image",
+        downloadPDF: "Download PDF document",
+        downloadSVG: "Download SVG vector image",
+        downloadCSV: "Download CSV",
+        downloadXLS: "Download XLS",
+        viewData: "View data table",
+        hideData: "Hide data table",
+        exportInProgress: "Exporting...",
+        chartMenuLabel: "Chart menu",
+        menuButtonLabel: "View chart context menu, {chartTitle}"
+    },
+    fa: {
+        contextButtonTitle: "منوی نمودار",
+        viewFullscreen: "نمایش تمام‌صفحه",
+        exitFullscreen: "خروج از حالت تمام‌صفحه",
+        printChart: "چاپ نمودار",
+        downloadPNG: "دانلود تصویر PNG",
+        downloadJPEG: "دانلود تصویر JPEG",
+        downloadPDF: "دانلود سند PDF",
+        downloadSVG: "دانلود تصویر برداری SVG",
+        downloadCSV: "دانلود فایل CSV",
+        downloadXLS: "دانلود فایل XLS",
+        viewData: "نمایش جدول داده‌ها",
+        hideData: "پنهان کردن جدول داده‌ها",
+        exportInProgress: "در حال تهیه خروجی...",
+        chartMenuLabel: "منوی نمودار",
+        menuButtonLabel: "نمایش منوی نمودار، {chartTitle}"
+    },
+    ar: {
+        contextButtonTitle: "قائمة المخطط",
+        viewFullscreen: "عرض بملء الشاشة",
+        exitFullscreen: "الخروج من وضع ملء الشاشة",
+        printChart: "طباعة المخطط",
+        downloadPNG: "تنزيل صورة PNG",
+        downloadJPEG: "تنزيل صورة JPEG",
+        downloadPDF: "تنزيل مستند PDF",
+        downloadSVG: "تنزيل صورة متجهة SVG",
+        downloadCSV: "تنزيل ملف CSV",
+        downloadXLS: "تنزيل ملف XLS",
+        viewData: "عرض جدول البيانات",
+        hideData: "إخفاء جدول البيانات",
+        exportInProgress: "جارٍ التصدير...",
+        chartMenuLabel: "قائمة المخطط",
+        menuButtonLabel: "عرض قائمة المخطط، {chartTitle}"
+    },
+    tr: {
+        contextButtonTitle: "Grafik menüsü",
+        viewFullscreen: "Tam ekranda görüntüle",
+        exitFullscreen: "Tam ekrandan çık",
+        printChart: "Grafiği yazdır",
+        downloadPNG: "PNG görüntüsünü indir",
+        downloadJPEG: "JPEG görüntüsünü indir",
+        downloadPDF: "PDF belgesini indir",
+        downloadSVG: "SVG vektör görüntüsünü indir",
+        downloadCSV: "CSV dosyasını indir",
+        downloadXLS: "XLS dosyasını indir",
+        viewData: "Veri tablosunu göster",
+        hideData: "Veri tablosunu gizle",
+        exportInProgress: "Dışa aktarılıyor...",
+        chartMenuLabel: "Grafik menüsü",
+        menuButtonLabel: "Grafik menüsünü görüntüle, {chartTitle}"
+    }
+};
+
+function exportMenuLanguage(cultureName, explicitLang) {
+    const language = String(cultureName ?? "").trim().toLowerCase().split(/[-_]/)[0];
+    const { chartMenuLabel, menuButtonLabel, ...labels } =
+        exportMenuLanguages[Object.hasOwn(exportMenuLanguages, language) ? language : "en"];
+    return {
+        ...labels,
+        ...explicitLang,
+        accessibility: {
+            ...explicitLang?.accessibility,
+            exporting: {
+                chartMenuLabel,
+                menuButtonLabel,
+                ...explicitLang?.accessibility?.exporting
+            }
+        }
+    };
+}
+
 function isObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -306,7 +397,7 @@ function adapterContext(state) {
     });
 }
 
-async function create(host, options, factory, adapterPath, resize, dotnet, emitEvents, reportErrors, hasLoader) {
+async function create(host, options, factory, adapterPath, resize, dotnet, emitEvents, reportErrors, hasLoader, cultureName) {
     destroy(host);
     const H = engine(factory);
     const state = {
@@ -334,6 +425,7 @@ async function create(host, options, factory, adapterPath, resize, dotnet, emitE
         // global engine options or overriding an explicit native chart style.
         nativeOptions = {
             ...nativeOptions,
+            lang: exportMenuLanguage(cultureName, nativeOptions.lang),
             chart: {
                 ...nativeOptions.chart,
                 style: {

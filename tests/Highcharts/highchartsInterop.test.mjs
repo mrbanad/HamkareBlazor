@@ -189,8 +189,8 @@ globalThis.MutationObserver = class {
     fire() { this.callback([{ removedNodes: [{}] }]); }
 };
 
-async function make(target, config = options(), callback = managed(), hasLoader = false, adapter = null, factory = "chart", resize = false) {
-    assert.equal(await bridge.create(target, config, factory, adapter, resize, callback, true, true, hasLoader), true);
+async function make(target, config = options(), callback = managed(), hasLoader = false, adapter = null, factory = "chart", resize = false, culture = undefined) {
+    assert.equal(await bridge.create(target, config, factory, adapter, resize, callback, true, true, hasLoader, culture), true);
     return made.at(-1);
 }
 
@@ -258,6 +258,40 @@ test("Hamkare font is a native default without altering caller chart styles", as
     assert.deepEqual(customChart.options.chart.style, { fontFamily: "Arial" });
     bridge.destroy(defaultHost);
     bridge.destroy(customHost);
+});
+
+test("export menu uses per-chart UI culture and preserves explicit native options", async () => {
+    enableEngine();
+    const cultures = [["en-US",{"contextButtonTitle":"Chart context menu","viewFullscreen":"View in full screen","exitFullscreen":"Exit from full screen","printChart":"Print chart","downloadPNG":"Download PNG image","downloadJPEG":"Download JPEG image","downloadPDF":"Download PDF document","downloadSVG":"Download SVG vector image","downloadCSV":"Download CSV","downloadXLS":"Download XLS","viewData":"View data table","hideData":"Hide data table","exportInProgress":"Exporting...","chartMenuLabel":"Chart menu","menuButtonLabel":"View chart context menu, {chartTitle}"}],["fa-IR",{"contextButtonTitle":"منوی نمودار","viewFullscreen":"نمایش تمام‌صفحه","exitFullscreen":"خروج از حالت تمام‌صفحه","printChart":"چاپ نمودار","downloadPNG":"دانلود تصویر PNG","downloadJPEG":"دانلود تصویر JPEG","downloadPDF":"دانلود سند PDF","downloadSVG":"دانلود تصویر برداری SVG","downloadCSV":"دانلود فایل CSV","downloadXLS":"دانلود فایل XLS","viewData":"نمایش جدول داده‌ها","hideData":"پنهان کردن جدول داده‌ها","exportInProgress":"در حال تهیه خروجی...","chartMenuLabel":"منوی نمودار","menuButtonLabel":"نمایش منوی نمودار، {chartTitle}"}],["ar-SA",{"contextButtonTitle":"قائمة المخطط","viewFullscreen":"عرض بملء الشاشة","exitFullscreen":"الخروج من وضع ملء الشاشة","printChart":"طباعة المخطط","downloadPNG":"تنزيل صورة PNG","downloadJPEG":"تنزيل صورة JPEG","downloadPDF":"تنزيل مستند PDF","downloadSVG":"تنزيل صورة متجهة SVG","downloadCSV":"تنزيل ملف CSV","downloadXLS":"تنزيل ملف XLS","viewData":"عرض جدول البيانات","hideData":"إخفاء جدول البيانات","exportInProgress":"جارٍ التصدير...","chartMenuLabel":"قائمة المخطط","menuButtonLabel":"عرض قائمة المخطط، {chartTitle}"}],["tr-TR",{"contextButtonTitle":"Grafik menüsü","viewFullscreen":"Tam ekranda görüntüle","exitFullscreen":"Tam ekrandan çık","printChart":"Grafiği yazdır","downloadPNG":"PNG görüntüsünü indir","downloadJPEG":"JPEG görüntüsünü indir","downloadPDF":"PDF belgesini indir","downloadSVG":"SVG vektör görüntüsünü indir","downloadCSV":"CSV dosyasını indir","downloadXLS":"XLS dosyasını indir","viewData":"Veri tablosunu göster","hideData":"Veri tablosunu gizle","exportInProgress":"Dışa aktarılıyor...","chartMenuLabel":"Grafik menüsü","menuButtonLabel":"Grafik menüsünü görüntüle, {chartTitle}"}]];
+    const hosts = [];
+    for (const [culture, labels] of [...cultures, ["fr-FR", cultures[0][1]], ["", cultures[0][1]], ["FA-ir", cultures[1][1]]]) {
+        const h = host();
+        hosts.push(h);
+        const native = { ...options(), lang: { decimalPoint: ".", accessibility: { announceNewData: { newDataAnnounce: "custom" } } } };
+        const original = structuredClone(native);
+        const chart = await make(h, native, managed(), false, null, "chart", false, culture);
+        const { chartMenuLabel, menuButtonLabel, ...plain } = labels;
+        for (const [key, value] of Object.entries(plain))
+            assert.equal(chart.options.lang[key], value, culture + ":" + key);
+        assert.equal(chart.options.lang.accessibility.exporting.chartMenuLabel, chartMenuLabel);
+        assert.equal(chart.options.lang.accessibility.exporting.menuButtonLabel, menuButtonLabel);
+        assert.equal(chart.options.lang.accessibility.announceNewData.newDataAnnounce, "custom");
+        assert.equal(chart.options.lang.decimalPoint, ".");
+        assert.deepEqual(native, original);
+    }
+    const h = host();
+    hosts.push(h);
+    const chart = await make(h, { ...options(), lang: { printChart: "Custom print", accessibility: { exporting: { menuButtonLabel: "Custom aria" } } },
+        exporting: { buttons: { contextButton: { menuItems: ["printChart"] } } } }, managed(), false, null, "chart", false, "fa-IR");
+    assert.equal(chart.options.lang.printChart, "Custom print");
+    assert.equal(chart.options.lang.downloadPNG, "دانلود تصویر PNG");
+    assert.equal(chart.options.lang.accessibility.exporting.menuButtonLabel, "Custom aria");
+    assert.equal(chart.options.lang.accessibility.exporting.chartMenuLabel, "منوی نمودار");
+    assert.deepEqual(chart.options.exporting.buttons.contextButton.menuItems, ["printChart"]);
+    // All charts coexist; the last creation must not change the previous languages.
+    for (let i = 0; i < cultures.length; i++)
+        assert.equal(bridge.getOptions(hosts[i]).lang.printChart, cultures[i][1].printChart);
+    for (const target of hosts) bridge.destroy(target);
 });
 
 test("factory choices, exact JSON options, instance isolation and native method forwarding", async () => {

@@ -2,6 +2,7 @@
 // HamkareBlazor licenses this file to you under the MIT license.
 // Highcharts is supplied and licensed separately by the consuming application.
 
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
@@ -88,7 +89,7 @@ public partial class HamkareHighcharts : IAsyncDisposable
     private string ContainerStyle => $"width:{Width};height:{Height};min-width:0;min-height:0;box-sizing:border-box;{Style}";
 
     private sealed record Snapshot(string OptionsJson, string Constructor, string? AdapterModule, bool ObserveResize,
-        bool EmitEvents, bool ReportErrors, bool HasLoader, long Revision);
+        bool EmitEvents, bool ReportErrors, bool HasLoader, long Revision, string UICulture);
     private sealed record PendingDrilldown(long Id, CancellationTokenSource Cancellation);
 
     /// <inheritdoc />
@@ -109,7 +110,7 @@ public partial class HamkareHighcharts : IAsyncDisposable
                 HighchartsKind.Map => "mapChart",
                 HighchartsKind.Gantt => "ganttChart",
                 _ => throw new ArgumentOutOfRangeException(nameof(Kind))
-            }, AdapterModule, ObserveResize, OnEvent.HasDelegate, OnError.HasDelegate, LoadDrilldownAsync is not null, OptionsRevision);
+            }, AdapterModule, ObserveResize, OnEvent.HasDelegate, OnError.HasDelegate, LoadDrilldownAsync is not null, OptionsRevision, CultureInfo.CurrentUICulture.Name);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or JsonException)
         {
@@ -154,7 +155,7 @@ public partial class HamkareHighcharts : IAsyncDisposable
             using var document = JsonDocument.Parse(snapshot.OptionsJson);
             _interopAttempted = true;
             created = await JsRuntime.InvokeAsync<bool>(InteropPrefix + "create", _host, document.RootElement, snapshot.Constructor,
-                snapshot.AdapterModule, snapshot.ObserveResize, _callback, snapshot.EmitEvents, snapshot.ReportErrors, snapshot.HasLoader);
+                snapshot.AdapterModule, snapshot.ObserveResize, _callback, snapshot.EmitEvents, snapshot.ReportErrors, snapshot.HasLoader, snapshot.UICulture);
             if (IsDisposed)
                 return;
             if (!created)
