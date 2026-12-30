@@ -33,6 +33,8 @@
   // The higher-specificity scope follows the app instead of the OS. An explicitly
   // set palette.colorScheme (inline) or highcharts-light/dark class still wins.
   .highcharts-container {
+    // The vendor stylesheet sets its own font in styled mode.
+    font-family: var(--hamkare-typography-default-family, inherit);
     color-scheme: var(--hamkare-native-html-color-scheme, light dark);
   }
 
@@ -40,4 +42,10 @@
   .highcharts-credits {
     display: none;
   }
+}
+
+// Highcharts copies highcharts-* render-host classes onto its detached tooltip
+// when tooltip.outside is enabled; keep that special container scoped as well.
+.highcharts-tooltip-container.highcharts-hamkare-typography {
+  font-family: var(--hamkare-typography-default-family, inherit);
 }

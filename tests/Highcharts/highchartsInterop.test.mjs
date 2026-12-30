@@ -244,6 +244,22 @@ test("module is inert without engine; missing products and untrusted URLs fail e
     await assert.rejects(bridge.create(target, options(), "chart", "data:text/javascript,alert(1)", false, managed(), true, true, false), /same-origin/);
 });
 
+test("Hamkare font is a native default without altering caller chart styles", async () => {
+    enableEngine();
+    const defaultOptions = { ...options(), chart: { style: { fontSize: "14px" } } };
+    const original = structuredClone(defaultOptions);
+    const defaultHost = host(), customHost = host();
+    const defaultChart = await make(defaultHost, defaultOptions, managed());
+    assert.deepEqual(defaultOptions, original);
+    assert.equal(defaultChart.options.chart.style.fontFamily, "var(--hamkare-typography-default-family, inherit)");
+    assert.equal(defaultChart.options.chart.style.fontSize, "14px");
+    const customOptions = { ...options(), chart: { style: { fontFamily: "Arial" } } };
+    const customChart = await make(customHost, customOptions, managed());
+    assert.deepEqual(customChart.options.chart.style, { fontFamily: "Arial" });
+    bridge.destroy(defaultHost);
+    bridge.destroy(customHost);
+});
+
 test("factory choices, exact JSON options, instance isolation and native method forwarding", async () => {
     enableEngine();
     const target = host(), otherTarget = host(), dotnet = managed(), otherDotnet = managed();

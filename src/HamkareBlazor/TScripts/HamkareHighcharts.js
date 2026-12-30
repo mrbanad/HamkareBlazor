@@ -329,6 +329,19 @@ async function create(host, options, factory, adapterPath, resize, dotnet, emitE
             destroy(host);
             return false;
         }
+        // Highcharts writes its own default font inline on the normal-mode SVG.
+        // Supply the application's typography only as a default, without changing
+        // global engine options or overriding an explicit native chart style.
+        nativeOptions = {
+            ...nativeOptions,
+            chart: {
+                ...nativeOptions.chart,
+                style: {
+                    fontFamily: "var(--hamkare-typography-default-family, inherit)",
+                    ...nativeOptions.chart?.style
+                }
+            }
+        };
         const chart = H[factory](host, nativeOptions);
         if (!live(state)) {
             runCleanup(() => chart.destroy());

@@ -44,6 +44,8 @@ If the engine or selected factory is missing, the new component reports a clear 
 
 The wrapper uses the active HamkareThemeProvider CSS variables for background, text, grid lines and color scheme. Light/dark changes apply to existing charts without resetting data or drilldown. Standalone Highcharts and existing Hamkare charts are unaffected. Explicit native palette options can still customize the chart. The on-screen `highcharts-credits` label is hidden only inside this wrapper; original vendor copyright and licensing files remain in the package. Publishers remain responsible for applicable Highcharts and third-party data attribution requirements.
 
+Highcharts inherits the active Hamkare default font family in normal and styled modes, including titles, axes, labels, legends and tooltips. The CSS variable remains live; explicit native font styles in normal mode and custom CSS in styled mode can still customize a chart.
+
 ## Design and API
 
 `Options` is a `System.Text.Json.JsonElement` object carrying **native Highcharts options**. The wrapper does not enumerate or restrict series types/options. It supports arbitrary JSON-compatible native configuration, including axes, chart type, series, point shapes, map data/GeoJSON, annotations, tooltips, legends, styling, accessibility, drilldown, and export settings, subject to the installed engine/modules and official API. `HighchartsJson.Object` and `HighchartsJson.Data` parse and clone ordinary JSON without reflection or evaluating code. Applications may also supply a JSON element produced by their own serializer/source-generated context.
@@ -282,6 +284,7 @@ bun run tests/Highcharts/publisher-pack-guard.test.mjs
 # Optional native smoke after a licensed build with all products and rich modules:
 HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/native-browser.test.mjs
 HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/theme-browser.test.mjs
+HAMKARE_TEST_LICENSED_HIGHCHARTS=true node tests/Highcharts/typography-browser.test.mjs
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net9.0 -p:SkipBunCompile=true
 dotnet run --project tests/Highcharts/Highcharts.ContractSmoke.csproj --framework net10.0 -p:SkipBunCompile=true
 ```
